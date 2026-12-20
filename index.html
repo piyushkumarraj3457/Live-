@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1259CF" />
+  <title>MAP – Live Location Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --blue: #1259CF;
+      --blue-dark: #0B3F96;
+      --blue-light: #E8F0FE;
+      --black: #0B1220;
+      --slate-700: #334155;
+      --slate-500: #64748B;
+      --slate-300: #CBD5E1;
+      --slate-200: #E2E8F0;
+      --slate-100: #F1F5F9;
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --green: #0D9448;
+      --green-bg: #E6F6EC;
+      --red: #DC2626;
+      --red-bg: #FEECEC;
+      --amber: #B45309;
+      --amber-bg: #FEF3C7;
+      --radius: 16px;
+      --radius-lg: 22px;
+      --shadow: 0 4px 18px rgba(11, 18, 32, 0.08);
+      --nav-h: 68px;
+      --rail-w: 220px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--black);
+      overflow: hidden;
+    }
+
+    h1, h2, h3, .brand-font {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      margin: 0;
+    }
+
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+    .app-shell {
+      display: flex;
+      height: 100dvh;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Navigation: Mobile bottom bar (EXACTLY 4 items), Desktop left rail */
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: var(--surface);
+      border-top: 1px solid var(--slate-200);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      z-index: 900;
+    }
+
+    .nav-brand { display: none; }
+
+    .nav-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--slate-500);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-width: 68px;
+      min-height: 48px;
+      padding: 6px 12px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s, color 0.18s;
+    }
+
+    .nav-btn .icon-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 46px;
+      height: 28px;
+      border-radius: 14px;
+      transition: background 0.18s;
+    }
+
+    .nav-btn.active {
+      color: var(--blue);
+    }
+
+    .nav-btn.active .icon-pill {
+      background: var(--blue-light);
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .main-area {
+      flex: 1;
+      position: relative;
+      height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom, 0px));
+      overflow: hidden;
+    }
+
+    @media (min-width: 840px) {
+      .nav {
+        position: static;
+        width: var(--rail-w);
+        height: 100dvh;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: stretch;
+        padding: 20px 14px;
+        gap: 6px;
+        border-top: 0;
+        border-right: 1px solid var(--slate-200);
+      }
+      .nav-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 10px 20px;
+        border-bottom: 1px solid var(--slate-100);
+        margin-bottom: 10px;
+      }
+      .nav-brand-text strong {
+        display: block;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 19px;
+        letter-spacing: -0.02em;
+      }
+      .nav-brand-text span {
+        font-size: 11px;
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .nav-btn {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        font-size: 14px;
+        padding: 10px 12px;
+        width: 100%;
+      }
+      .nav-btn .icon-pill { width: 28px; height: 28px; background: transparent; }
+      .nav-btn.active { background: var(--blue-light); }
+      .nav-btn.active .icon-pill { background: transparent; }
+      .main-area { height: 100dvh; }
+    }
+
+    /* Screens */
+    .screen {
+      display: none;
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      background: var(--bg);
+    }
+
+    .screen.active { display: block; }
+
+    .screen-home { overflow: hidden; }
+
+    .page-container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 20px 18px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .page-header h1 {
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+
+    .page-sub {
+      color: var(--slate-500);
+      font-size: 14px;
+      margin: 4px 0 0;
+    }
+
+    /* Cards & Controls */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(11, 18, 32, 0.03);
+    }
+
+    .card-dark {
+      background: var(--black);
+      color: #fff;
+      border-color: var(--black);
+    }
+
+    .card-live {
+      background: var(--green-bg);
+      border-color: rgba(13, 148, 72, 0.38);
+    }
+
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .col { display: flex; flex-direction: column; gap: 4px; }
+    .grow { flex: 1; min-width: 0; }
+    .wrap { flex-wrap: wrap; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      min-height: 46px;
+      padding: 0 16px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s, background 0.16s, opacity 0.16s;
+      text-decoration: none;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--blue-dark); }
+    .btn-dark { background: var(--black); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-danger-soft { background: var(--red-bg); color: var(--red); }
+    .btn-outline { background: var(--surface); color: var(--black); border-color: var(--slate-300); }
+    .btn-outline-light { background: transparent; color: #fff; border-color: rgba(255,255,255,0.35); }
+    .btn-block { width: 100%; }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--slate-200);
+      background: rgba(255,255,255,0.96);
+      color: var(--black);
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      padding: 0;
+    }
+
+    .icon-btn-flat {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--black);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn-flat:hover { background: var(--slate-100); }
+
+    .input, select.input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 14px;
+      border: 1px solid var(--slate-300);
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--black);
+      background: var(--surface);
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(18, 89, 207, 0.14);
+    }
+
+    .label-xs {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-live { background: var(--green-bg); color: var(--green); }
+    .badge-blue { background: var(--blue-light); color: var(--blue); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid var(--slate-200);
+      background: var(--surface);
+      color: var(--black);
+      padding: 8px 13px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      background: var(--slate-300);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    .switch input:checked + .switch-slider { background: var(--blue); }
+    .switch input:checked + .switch-slider::before { transform: translateX(20px); }
+
+    .notice {
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .notice-info { background: var(--slate-100); color: var(--slate-700); }
+    .notice-amber { background: var(--amber-bg); color: var(--amber); }
+    .notice-red { background: var(--red-bg); color: var(--red); }
+
+    /* Home Map Screen */
+    #map { position: absolute; inset: 0; z-index: 1; background: #E9EFF6; }
+    #history-map { height: 220px; width: 100%; border-radius: 16px; border: 1px solid var(--slate-200); overflow: hidden; }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 480px;
+      pointer-events: none;
+    }
+
+    .map-overlay-top > * { pointer-events: auto; }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      background: rgba(255,255,255,0.97);
+      border: 1px solid var(--slate-200);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 2px 6px 2px 12px;
+      gap: 8px;
+    }
+
+    .search-box input {
+      border: 0;
+      outline: none;
+      background: transparent;
+      flex: 1;
+      height: 44px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--black);
+      min-width: 0;
+    }
+
+    .search-dropdown {
+      background: var(--surface);
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .search-item {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--slate-100);
+      cursor: pointer;
+    }
+    .search-item:last-child { border-bottom: 0; }
+    .search-item:hover { background: var(--slate-100); }
+    .search-item strong { display: block; font-size: 14px; }
+    .search-item span { font-size: 12px; color: var(--slate-500); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .map-controls {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .zoom-stack {
+      background: rgba(255,255,255,0.96);
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .zoom-stack button {
+      border: 0;
+      background: transparent;
+      width: 46px;
+      height: 44px;
+      font-size: 20px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--black);
+    }
+
+    .zoom-stack button:first-child { border-bottom: 1px solid var(--slate-200); }
+
+    .map-bottom-card {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      z-index: 500;
+      max-width: 480px;
+      background: rgba(255,255,255,0.97);
+      border: 1px solid var(--slate-200);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+    }
+
+    .layer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid var(--slate-200);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+
+    .share-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--green);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      border: 0;
+      cursor: pointer;
+    }
+
+    .dot-pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fff;
+      display: inline-block;
+    }
+
+    /* User Marker */
+    .map-user-dot { position: relative; width: 22px; height: 22px; }
+    .map-user-pulse {
+      position: absolute;
+      inset: -10px;
+      border-radius: 50%;
+      background: rgba(18,89,207,0.22);
+      animation: pulse 2.2s ease-out infinite;
+    }
+    .map-user-core {
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      background: var(--blue);
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.5); opacity: 0.9; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+
+    /* Three-dot Dropdown Menu */
+    .menu-anchor { position: relative; }
+    .dropdown-menu {
+      position: absolute;
+      top: 48px;
+      right: 0;
+      min-width: 210px;
+      background: var(--surface);
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(11,18,32,0.16);
+      padding: 6px;
+      z-index: 950;
+      display: none;
+    }
+    .dropdown-menu.open { display: block; }
+    .dropdown-item {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--black);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .dropdown-item:hover { background: var(--slate-100); }
+    .dropdown-item.danger { color: var(--red); }
+    .dropdown-divider { height: 1px; background: var(--slate-200); margin: 4px 0; }
+
+    /* Modal Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(11,18,32,0.45);
+      z-index: 1000;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 600px) {
+      .modal-backdrop { align-items: center; padding: 20px; }
+    }
+    .modal-panel {
+      background: var(--surface);
+      width: 100%;
+      max-width: 480px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      border-radius: 22px 22px 0 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    @media (min-width: 600px) {
+      .modal-panel { border-radius: 22px; }
+    }
+
+    .layer-option {
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      background: var(--surface);
+    }
+    .layer-option.active {
+      background: var(--blue-light);
+      border-color: var(--blue);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      background: var(--black);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 1200;
+      max-width: 90%;
+      text-align: center;
+      display: none;
+      box-shadow: var(--shadow);
+    }
+    .toast.show { display: block; }
+    @media (min-width: 840px) { .toast { bottom: 24px; } }
+
+    .avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: var(--blue-light);
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .divider { height: 1px; background: var(--slate-200); margin: 10px 0; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Navigation (EXACTLY 4 items: Home, Sharing, Friends, Profile) -->
+    <nav class="nav" aria-label="Primary navigation">
+      <div class="nav-brand">
+        <svg width="38" height="38" viewBox="0 0 64 64" aria-label="MAP logo">
+          <circle cx="32" cy="32" r="32" fill="#1259CF"/>
+          <circle cx="32" cy="32" r="24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-opacity="0.9"/>
+          <circle cx="32" cy="32" r="18" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.7"/>
+          <path d="M32 47 C26 39 22.5 34.5 22.5 29.5 C22.5 24 26.8 19.5 32 19.5 C37.2 19.5 41.5 24 41.5 29.5 C41.5 34.5 38 39 32 47 Z" fill="#FFFFFF"/>
+          <circle cx="32" cy="29.5" r="3.8" fill="#1259CF"/>
+        </svg>
+        <div class="nav-brand-text">
+          <strong>MAP</strong>
+          <span>Explore. Track. Connect.</span>
+        </div>
+      </div>
+
+      <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+        <span class="icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
+        </span>
+        <span>Home</span>
+      </button>
+
+      <button class="nav-btn" data-tab="sharing" onclick="switchTab('sharing')">
+        <span class="icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+        </span>
+        <span>Sharing</span>
+      </button>
+
+      <button class="nav-btn" data-tab="friends" onclick="switchTab('friends')">
+        <span class="icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/></svg>
+        </span>
+        <span>Friends</span>
+      </button>
+
+      <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')">
+        <span class="icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 16 0v1"/></svg>
+        </span>
+        <span>Profile</span>
+      </button>
+    </nav>
+
+    <main class="main-area">
+      <!-- HOME SCREEN -->
+      <section id="screen-home" class="screen screen-home active">
+        <div id="map"></div>
+
+        <div class="map-overlay-top">
+          <div class="search-box">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1259CF" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="search-input" type="search" placeholder="Search places and locations" autocomplete="off" />
+            <button id="search-clear" class="icon-btn-flat hidden" aria-label="Clear search" onclick="clearSearch()">✕</button>
+          </div>
+          <div id="search-results" class="search-dropdown hidden"></div>
+          <div class="row wrap">
+            <button class="layer-pill" onclick="openLayerModal()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1259CF" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+              <span id="active-layer-label">Default</span>
+            </button>
+            <button id="home-live-pill" class="share-pill hidden" onclick="switchTab('sharing')">
+              <span class="dot-pulse"></span> Sharing Live
+            </button>
+          </div>
+          <div id="layer-error-banner" class="notice notice-red hidden">
+            <div class="row-between">
+              <span id="layer-error-text">Map provider is temporarily unavailable.</span>
+              <button class="chip" onclick="retryMapLayer()">Retry</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-controls">
+          <button class="icon-btn" id="compass-btn" title="Compass" onclick="centerOnUser()">
+            <svg id="compass-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1259CF" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polygon points="12,5 15,12 12,11 9,12" fill="#1259CF"/></svg>
+          </button>
+          <button class="icon-btn" title="Map layers" onclick="openLayerModal()">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          </button>
+          <div class="zoom-stack">
+            <button type="button" aria-label="Zoom in" onclick="map && map.zoomIn()">+</button>
+            <button type="button" aria-label="Zoom out" onclick="map && map.zoomOut()">−</button>
+          </div>
+          <button class="icon-btn" style="background: var(--blue); color: #fff; border-color: var(--blue);" title="My location" onclick="requestGps(true)">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+          </button>
+        </div>
+
+        <div class="map-bottom-card">
+          <div class="row-between">
+            <div class="col grow">
+              <strong id="gps-title" style="font-size: 14px;">Enable live GPS location</strong>
+              <span id="gps-subtitle" style="font-size: 12px; color: var(--slate-500);">Grant location permission to show your position.</span>
+            </div>
+            <button id="gps-action-btn" class="btn btn-primary" style="min-height: 40px; padding: 0 14px; font-size: 13px;" onclick="requestGps(true)">Allow GPS</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SHARING SCREEN -->
+      <section id="screen-sharing" class="screen">
+        <div class="page-container">
+          <div>
+            <h1>Live Sharing</h1>
+            <p class="page-sub">Share your location voluntarily with expiring 8-character codes.</p>
+          </div>
+
+          <div id="sharing-status-card" class="card">
+            <div class="row" style="margin-bottom: 14px;">
+              <div id="sharing-icon-circle" style="width:48px;height:48px;border-radius:50%;background:var(--slate-100);display:flex;align-items:center;justify-content:center;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 3l18 18"/></svg>
+              </div>
+              <div class="col grow">
+                <strong id="sharing-state-title" style="font-size: 18px;">Not Sharing</strong>
+                <span id="sharing-state-sub" style="font-size: 13px; color: var(--slate-500);">Your location is private right now.</span>
+              </div>
+            </div>
+            <button id="toggle-share-btn" class="btn btn-primary btn-block" onclick="toggleSharing()">Start Sharing</button>
+          </div>
+
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 10px;">Sharing Expiry</div>
+            <div class="chips" id="expiry-chips">
+              <button class="chip" data-mins="15" onclick="selectExpiry(15)">15 min</button>
+              <button class="chip active" data-mins="60" onclick="selectExpiry(60)">1 hour</button>
+              <button class="chip" data-mins="240" onclick="selectExpiry(240)">4 hours</button>
+              <button class="chip" data-mins="1440" onclick="selectExpiry(1440)">24 hours</button>
+            </div>
+          </div>
+
+          <div id="share-code-card" class="card card-dark hidden">
+            <div class="label-xs" style="color: rgba(255,255,255,0.68);">Temporary Share Code</div>
+            <div class="row-between" style="margin: 8px 0 14px;">
+              <span id="active-share-code" class="mono" style="font-size: 28px; font-weight: 700;">---- ----</span>
+              <button class="btn btn-outline-light" style="min-height: 40px; padding: 0 12px;" onclick="copyShareCode()">Copy</button>
+            </div>
+            <div class="row">
+              <button class="btn btn-outline-light grow" onclick="regenerateShareCode()">New Code</button>
+              <button class="btn btn-primary grow" onclick="copyShareLink()">Copy Link</button>
+            </div>
+            <div class="row" style="margin-top: 10px;">
+              <button class="btn btn-green grow" onclick="shareWhatsApp()">WhatsApp</button>
+              <button class="btn btn-outline-light grow" onclick="shareNative()">Share</button>
+            </div>
+          </div>
+
+          <div class="notice notice-amber">
+            <strong>Backend Sync Note:</strong> Real multi-device sharing and revocation require connecting your Firebase project in <strong>Profile → Three-dot menu → Settings</strong>. Without Firebase connected, share codes stay local to this browser only.
+          </div>
+        </div>
+      </section>
+
+      <!-- FRIENDS SCREEN -->
+      <section id="screen-friends" class="screen">
+        <div class="page-container">
+          <div>
+            <h1>Friends</h1>
+            <p class="page-sub">Add friends with their active share code. Locations only appear with consent.</p>
+          </div>
+
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 10px;">Add Friend by Share Code</div>
+            <div class="col" style="gap: 10px;">
+              <input id="friend-code-input" class="input mono" placeholder="Enter 8-character code (e.g. AB23-CD45)" maxlength="10" style="text-transform: uppercase;" />
+              <button id="add-friend-btn" class="btn btn-primary btn-block" onclick="addFriend()">Validate &amp; Add Friend</button>
+            </div>
+          </div>
+
+          <div id="friends-list" class="col" style="gap: 12px;"></div>
+        </div>
+      </section>
+
+      <!-- PROFILE SCREEN -->
+      <section id="screen-profile" class="screen">
+        <div class="page-container">
+          <div class="page-header">
+            <h1>Profile</h1>
+            <div class="menu-anchor">
+              <button class="icon-btn-flat" aria-label="More options" onclick="toggleProfileMenu(event)">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+              </button>
+              <!-- EXACTLY 6 required options -->
+              <div id="profile-menu" class="dropdown-menu">
+                <button class="dropdown-item" onclick="openSubScreen('history')">Location History</button>
+                <button class="dropdown-item" onclick="openSubScreen('settings')">Settings</button>
+                <button class="dropdown-item" onclick="openSubScreen('help')">Help &amp; Support</button>
+                <button class="dropdown-item" onclick="openSubScreen('about')">About MAP</button>
+                <button class="dropdown-item" onclick="openSubScreen('privacy')">Privacy Policy</button>
+                <div class="dropdown-divider"></div>
+                <button class="dropdown-item danger" onclick="logoutUser()">Logout</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="text-align: center;">
+            <div class="avatar" id="profile-avatar" style="margin: 0 auto 12px;">M</div>
+            <h2 id="profile-name" style="font-size: 22px;">Guest Explorer</h2>
+            <p id="profile-sub" style="font-size: 13px; color: var(--slate-500); margin: 4px 0 12px;">Not signed in to Firebase yet</p>
+            <div id="auth-status-badge" class="badge badge-amber" style="margin-bottom: 14px;">Firebase Not Connected</div>
+            <div class="row" style="justify-content: center;">
+              <button class="btn btn-outline grow" onclick="openEditProfile()">Edit Profile</button>
+              <button id="open-login-btn" class="btn btn-dark grow" onclick="openLoginModal()">Login / OTP</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 8px;">Account Information</div>
+            <div class="row-between" style="padding: 8px 0;">
+              <span style="font-size: 13px; color: var(--slate-500);">Mobile Number</span>
+              <strong id="profile-phone" style="font-size: 14px;">Not added</strong>
+            </div>
+            <div class="divider"></div>
+            <div class="row-between" style="padding: 8px 0;">
+              <span style="font-size: 13px; color: var(--slate-500);">History Saving</span>
+              <strong id="profile-history-label" style="font-size: 14px;">Off (Opt-in)</strong>
+            </div>
+          </div>
+
+          <div class="card" style="padding: 6px;">
+            <button class="dropdown-item" style="padding: 14px;" onclick="openSubScreen('history')">
+              <span class="grow"><strong>Location History</strong><br><small style="color:var(--slate-500);">View or clear saved locations</small></span>
+              <span>›</span>
+            </button>
+            <div class="dropdown-divider" style="margin: 0 14px;"></div>
+            <button class="dropdown-item" style="padding: 14px;" onclick="openSubScreen('settings')">
+              <span class="grow"><strong>Settings &amp; Firebase</strong><br><small style="color:var(--slate-500);">Map defaults, privacy, backend setup</small></span>
+              <span>›</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB-SCREEN: LOCATION HISTORY -->
+      <section id="screen-history" class="screen">
+        <div class="page-container">
+          <div class="page-header">
+            <div class="row">
+              <button class="icon-btn-flat" onclick="switchTab('profile')" aria-label="Back">←</button>
+              <h1>Location History</h1>
+            </div>
+            <button class="btn btn-danger-soft" style="min-height: 40px;" onclick="clearAllHistory()">Clear All</button>
+          </div>
+
+          <div class="card">
+            <div class="row-between" style="margin-bottom: 12px;">
+              <div>
+                <strong style="font-size: 14px;">Save Location History</strong>
+                <div style="font-size: 12px; color: var(--slate-500);">Strictly opt-in. Nothing is saved automatically.</div>
+              </div>
+              <label class="switch">
+                <input id="history-toggle" type="checkbox" onchange="toggleHistoryEnabled(this.checked)" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <button id="save-history-btn" class="btn btn-primary btn-block" onclick="saveCurrentLocation()">Save Current Location</button>
+          </div>
+
+          <div id="history-map-wrap" class="hidden">
+            <div id="history-map"></div>
+          </div>
+
+          <div id="history-list" class="col" style="gap: 10px;"></div>
+        </div>
+      </section>
+
+      <!-- SUB-SCREEN: SETTINGS -->
+      <section id="screen-settings" class="screen">
+        <div class="page-container">
+          <div class="page-header">
+            <div class="row">
+              <button class="icon-btn-flat" onclick="switchTab('profile')" aria-label="Back">←</button>
+              <h1>Settings</h1>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 10px;">Default Map Mode</div>
+            <div id="settings-map-modes" class="chips"></div>
+          </div>
+
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 10px;">Privacy Controls</div>
+            <div class="row-between" style="padding: 6px 0;">
+              <div>
+                <strong style="font-size: 14px;">Share GPS Accuracy</strong>
+                <div style="font-size: 12px; color: var(--slate-500);">Include accuracy radius with live updates.</div>
+              </div>
+              <label class="switch">
+                <input id="accuracy-toggle" type="checkbox" checked onchange="toggleShareAccuracy(this.checked)" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 8px;">Firebase Connection (Phone OTP &amp; Cloud Sync)</div>
+            <p style="font-size: 13px; color: var(--slate-500); margin: 0 0 12px;">
+              Paste your Firebase Web App config JSON from Firebase Console to enable real SMS Phone OTP, Google Sign-In, and live Firestore sync across web and Android.
+            </p>
+            <textarea id="firebase-config-input" class="input mono" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+            <div class="row" style="margin-top: 10px;">
+              <button class="btn btn-primary grow" onclick="saveFirebaseConfig()">Save &amp; Connect</button>
+              <button class="btn btn-outline" onclick="clearFirebaseConfig()">Reset</button>
+            </div>
+            <p style="font-size: 11px; color: var(--slate-500); margin: 8px 0 0;">
+              Note: Never paste private service account keys here. Web Firebase API keys identify your project only; security is enforced by Firestore Security Rules and App Check.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB-SCREEN: HELP -->
+      <section id="screen-help" class="screen">
+        <div class="page-container">
+          <div class="page-header">
+            <div class="row">
+              <button class="icon-btn-flat" onclick="switchTab('profile')" aria-label="Back">←</button>
+              <h1>Help &amp; Support</h1>
+            </div>
+          </div>
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 8px;">Using MAP</div>
+            <p style="font-size:14px; line-height:1.55; margin:0;">
+              1. Tap <strong>Allow GPS</strong> on Home to display your real browser location.<br>
+              2. Switch between Default (OpenStreetMap), Satellite (Esri), Terrain (OpenTopoMap), Dark (CARTO), and Cycling (CyclOSM).<br>
+              3. Use <strong>Sharing</strong> to create temporary 8-character codes and share via WhatsApp.<br>
+              4. Use <strong>Friends</strong> to add a friend's active share code.<br>
+              5. Open <strong>Settings</strong> to connect your Firebase project for real SMS OTP and multi-device sync.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB-SCREEN: ABOUT -->
+      <section id="screen-about" class="screen">
+        <div class="page-container">
+          <div class="page-header">
+            <div class="row">
+              <button class="icon-btn-flat" onclick="switchTab('profile')" aria-label="Back">←</button>
+              <h1>About MAP</h1>
+            </div>
+          </div>
+          <div class="card" style="text-align:center; padding: 28px;">
+            <svg width="64" height="64" viewBox="0 0 64 64" style="margin-bottom:10px;">
+              <circle cx="32" cy="32" r="32" fill="#1259CF"/>
+              <circle cx="32" cy="32" r="24" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+              <circle cx="32" cy="32" r="18" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.7"/>
+              <path d="M32 47 C26 39 22.5 34.5 22.5 29.5 C22.5 24 26.8 19.5 32 19.5 C37.2 19.5 41.5 24 41.5 29.5 C41.5 34.5 38 39 32 47 Z" fill="#FFFFFF"/>
+              <circle cx="32" cy="29.5" r="3.8" fill="#1259CF"/>
+            </svg>
+            <h2>MAP – Live Location Tracker</h2>
+            <p style="color:var(--blue); font-weight:600; margin:4px 0 12px;">Explore. Track. Connect.</p>
+            <p style="font-size:13px; color:var(--slate-500); margin:0;">Single-file responsive web edition using Leaflet.js, OpenStreetMap Nominatim search, and optional Firebase Auth &amp; Firestore integration.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB-SCREEN: PRIVACY -->
+      <section id="screen-privacy" class="screen">
+        <div class="page-container">
+          <div class="page-header">
+            <div class="row">
+              <button class="icon-btn-flat" onclick="switchTab('profile')" aria-label="Back">←</button>
+              <h1>Privacy Policy</h1>
+            </div>
+          </div>
+          <div class="card">
+            <div class="label-xs" style="margin-bottom: 8px;">Consent &amp; Data Control</div>
+            <p style="font-size:14px; line-height:1.55; margin:0;">
+              Your location is private by default and never shared unless you start a voluntary session. Location History is off by default and only records when you opt in and tap Save. You can delete any record or clear all history at any time. No networked platform can guarantee 100% immunity from compromise; always enforce Firebase Security Rules and App Check before production deployment.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: MAP LAYERS -->
+  <div id="layer-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layer-modal')">
+    <div class="modal-panel">
+      <div class="row-between">
+        <h2>Map Layers</h2>
+        <button class="icon-btn-flat" onclick="closeModal('layer-modal')">✕</button>
+      </div>
+      <div id="layer-options" class="col" style="gap: 10px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT PROFILE -->
+  <div id="edit-profile-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('edit-profile-modal')">
+    <div class="modal-panel">
+      <div class="row-between">
+        <h2>Edit Profile</h2>
+        <button class="icon-btn-flat" onclick="closeModal('edit-profile-modal')">✕</button>
+      </div>
+      <label class="label-xs">Display Name</label>
+      <input id="edit-name-input" class="input" maxlength="60" placeholder="Your name" />
+      <label class="label-xs">Contact Phone (Optional)</label>
+      <div class="row">
+        <select id="edit-country-code" class="input" style="width:115px;">
+          <option value="+91">IN +91</option>
+          <option value="+1">US +1</option>
+          <option value="+44">GB +44</option>
+          <option value="+971">AE +971</option>
+          <option value="+65">SG +65</option>
+          <option value="+61">AU +61</option>
+        </select>
+        <input id="edit-phone-input" class="input grow" inputmode="numeric" maxlength="12" placeholder="9876543210" />
+      </div>
+      <div class="row" style="margin-top: 6px;">
+        <button class="btn btn-outline grow" onclick="closeModal('edit-profile-modal')">Cancel</button>
+        <button class="btn btn-primary grow" onclick="saveProfileEdits()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REAL FIREBASE PHONE OTP LOGIN (NO FAKE OTP!) -->
+  <div id="login-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('login-modal')">
+    <div class="modal-panel">
+      <div class="row-between">
+        <h2>Mobile OTP Login</h2>
+        <button class="icon-btn-flat" onclick="closeModal('login-modal')">✕</button>
+      </div>
+      <div id="otp-firebase-warning" class="notice notice-amber">
+        <strong>Firebase Required:</strong> Real SMS OTP uses Firebase Authentication. Open <strong>Profile → Three-dot menu → Settings</strong> and paste your Firebase Web App config first. Fake or hardcoded OTP codes are never used.
+      </div>
+      <div id="otp-step-phone" class="col" style="gap: 10px;">
+        <div class="row">
+          <select id="otp-country-code" class="input" style="width:115px;">
+            <option value="+91">IN +91</option>
+            <option value="+1">US +1</option>
+            <option value="+44">GB +44</option>
+            <option value="+971">AE +971</option>
+            <option value="+65">SG +65</option>
+            <option value="+61">AU +61</option>
+          </select>
+          <input id="otp-phone-input" class="input grow" type="tel" inputmode="numeric" maxlength="12" placeholder="Mobile number" />
+        </div>
+        <div id="recaptcha-container"></div>
+        <button id="send-otp-btn" class="btn btn-primary btn-block" onclick="sendRealOtp()">Send OTP</button>
+      </div>
+      <div id="otp-step-code" class="col hidden" style="gap: 10px;">
+        <p id="otp-sent-label" style="font-size:13px; color:var(--slate-500); margin:0;"></p>
+        <input id="otp-code-input" class="input mono" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" style="font-size: 20px; text-align: center; letter-spacing: 6px;" />
+        <button id="verify-otp-btn" class="btn btn-primary btn-block" onclick="verifyRealOtp()">Verify OTP</button>
+        <div class="row">
+          <button id="resend-otp-btn" class="btn btn-outline grow" onclick="sendRealOtp()" disabled>Resend OTP</button>
+          <button class="btn btn-outline grow" onclick="resetOtpStep()">Change Number</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module">
+    // Optional real Firebase Web SDK integration (activated ONLY when user supplies their own Firebase Web config)
+    let firebaseReady = false;
+    let fbAuth = null;
+    let fbRecaptcha = null;
+    let fbConfirmation = null;
+    let fbAuthModule = null;
+
+    window.initFirebaseIfConfigured = async function () {
+      const raw = localStorage.getItem('map_firebase_config');
+      const badge = document.getElementById('auth-status-badge');
+      const warn = document.getElementById('otp-firebase-warning');
+      if (!raw) {
+        firebaseReady = false;
+        badge.className = 'badge badge-amber';
+        badge.textContent = 'Firebase Not Connected';
+        warn.classList.remove('hidden');
+        return;
+      }
+      try {
+        const cfg = JSON.parse(raw);
+        if (!cfg.apiKey || !cfg.projectId || !cfg.appId) throw new Error('Incomplete Firebase config');
+        const [{ initializeApp }, authMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js')
+        ]);
+        const app = initializeApp(cfg);
+        fbAuth = authMod.getAuth(app);
+        fbAuthModule = authMod;
+        firebaseReady = true;
+        badge.className = 'badge badge-blue';
+        badge.textContent = 'Firebase Connected';
+        warn.classList.add('hidden');
+        authMod.onAuthStateChanged(fbAuth, (user) => {
+          if (user) {
+            state.profile.phone = user.phoneNumber || state.profile.phone;
+            state.signedInUid = user.uid;
+            badge.className = 'badge badge-live';
+            badge.textContent = user.phoneNumber ? 'Phone Verified' : 'Signed In';
+            document.getElementById('profile-sub').textContent = user.phoneNumber || user.email || user.uid;
+            renderProfile();
+          } else {
+            state.signedInUid = null;
+            document.getElementById('profile-sub').textContent = 'Sign in with Mobile OTP';
+            badge.className = 'badge badge-blue';
+            badge.textContent = 'Firebase Connected';
+          }
+        });
+      } catch (err) {
+        firebaseReady = false;
+        badge.className = 'badge badge-red';
+        badge.textContent = 'Invalid Firebase Config';
+        warn.classList.remove('hidden');
+        showToast('Firebase config error: ' + err.message);
+      }
+    };
+
+    window.sendRealOtp = async function () {
+      if (!firebaseReady || !fbAuth || !fbAuthModule) {
+        showToast('Configure Firebase Web keys in Settings first.');
+        return;
+      }
+      const cc = document.getElementById('otp-country-code').value;
+      const digits = document.getElementById('otp-phone-input').value.replace(/\D/g, '');
+      if (digits.length < 7 || digits.length > 12) {
+        showToast('Enter a valid mobile number.');
+        return;
+      }
+      const phone = cc + digits;
+      try {
+        if (!fbRecaptcha) {
+          fbRecaptcha = new fbAuthModule.RecaptchaVerifier(fbAuth, 'recaptcha-container', { size: 'normal' });
+        }
+        fbConfirmation = await fbAuthModule.signInWithPhoneNumber(fbAuth, phone, fbRecaptcha);
+        document.getElementById('otp-step-phone').classList.add('hidden');
+        document.getElementById('otp-step-code').classList.remove('hidden');
+        document.getElementById('otp-sent-label').textContent = 'OTP sent to ' + phone;
+        startOtpCooldown(45);
+        showToast('OTP sent via Firebase Authentication.');
+      } catch (err) {
+        showToast('Could not send OTP: ' + (err.message || 'Check Firebase Phone Auth settings.'));
+      }
+    };
+
+    window.verifyRealOtp = async function () {
+      if (!fbConfirmation) {
+        showToast('Request an OTP first.');
+        return;
+      }
+      const code = document.getElementById('otp-code-input').value.replace(/\D/g, '');
+      if (code.length !== 6) {
+        showToast('Enter the 6-digit OTP code.');
+        return;
+      }
+      try {
+        await fbConfirmation.confirm(code);
+        closeModal('login-modal');
+        showToast('Mobile number verified.');
+      } catch (err) {
+        showToast('Invalid or expired OTP.');
+      }
+    };
+
+    window.firebaseSignOut = async function () {
+      if (fbAuth && fbAuthModule) {
+        await fbAuthModule.signOut(fbAuth);
+      }
+    };
+
+    window.initFirebaseIfConfigured();
+  </script>
+
+  <script>
+    const MAP_MODES = [
+      { key: 'DEFAULT', name: 'Default Map', short: 'Default', provider: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap contributors', maxZoom: 19, subdomains: '' },
+      { key: 'SATELLITE', name: 'Satellite Map', short: 'Satellite', provider: 'Esri World Imagery', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: 'Tiles © Esri', maxZoom: 18, subdomains: '' },
+      { key: 'TERRAIN', name: 'Terrain Map', short: 'Terrain', provider: 'OpenTopoMap', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap, SRTM | OpenTopoMap', maxZoom: 17, subdomains: 'abc' },
+      { key: 'DARK', name: 'Dark Map', short: 'Dark', provider: 'CARTO Dark Matter', url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', attr: '© OpenStreetMap © CARTO', maxZoom: 19, subdomains: 'abcd' },
+      { key: 'CYCLING', name: 'Cycling Map', short: 'Cycling', provider: 'CyclOSM', url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', attr: '© OpenStreetMap | CyclOSM', maxZoom: 19, subdomains: 'abc' }
+    ];
+
+    const state = loadState();
+    let map = null;
+    let currentTileLayer = null;
+    let myMarker = null;
+    let myCircle = null;
+    let searchMarker = null;
+    let historyMap = null;
+    let historyLayer = null;
+    let gpsWatchId = null;
+    let centeredOnce = false;
+    let searchTimer = null;
+    let otpCooldownTimer = null;
+    let friendCooldown = 0;
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('map_web_state') || '{}');
+        return {
+          mode: saved.mode || 'DEFAULT',
+          expiryMins: saved.expiryMins || 60,
+          shareAccuracy: saved.shareAccuracy !== false,
+          historyEnabled: saved.historyEnabled === true,
+          profile: saved.profile || { name: 'Guest Explorer', phone: '' },
+          activeShare: saved.activeShare || null,
+          friends: Array.isArray(saved.friends) ? saved.friends : [],
+          history: Array.isArray(saved.history) ? saved.history : [],
+          lastCoord: saved.lastCoord || null,
+          signedInUid: null
+        };
+      } catch {
+        return {
+          mode: 'DEFAULT', expiryMins: 60, shareAccuracy: true, historyEnabled: false,
+          profile: { name: 'Guest Explorer', phone: '' }, activeShare: null, friends: [], history: [], lastCoord: null, signedInUid: null
+        };
+      }
+    }
+
+    function persist() {
+      localStorage.setItem('map_web_state', JSON.stringify({
+        mode: state.mode,
+        expiryMins: state.expiryMins,
+        shareAccuracy: state.shareAccuracy,
+        historyEnabled: state.historyEnabled,
+        profile: state.profile,
+        activeShare: state.activeShare,
+        friends: state.friends,
+        history: state.history,
+        lastCoord: state.lastCoord
+      }));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function initMap() {
+      if (typeof L === 'undefined') {
+        document.getElementById('layer-error-text').textContent = 'Leaflet map library could not load. Check internet connection.';
+        document.getElementById('layer-error-banner').classList.remove('hidden');
+        return;
+      }
+      map = L.map('map', { center: [22.5937, 78.9629], zoom: 5, zoomControl: false });
+      setMapLayer(state.mode);
+      if (state.lastCoord) {
+        updateMyMarker(state.lastCoord.lat, state.lastCoord.lng, state.lastCoord.acc, false);
+      }
+    }
+
+    function setMapLayer(key) {
+      const cfg = MAP_MODES.find(m => m.key === key) || MAP_MODES[0];
+      state.mode = cfg.key;
+      persist();
+      document.getElementById('active-layer-label').textContent = cfg.short;
+      document.getElementById('layer-error-banner').classList.add('hidden');
+      if (currentTileLayer && map) map.removeLayer(currentTileLayer);
+      if (!map) return;
+
+      let errCount = 0;
+      let okCount = 0;
+      const opts = { attribution: cfg.attr, maxZoom: cfg.maxZoom };
+      if (cfg.subdomains) opts.subdomains = cfg.subdomains;
+      currentTileLayer = L.tileLayer(cfg.url, opts);
+      currentTileLayer.on('tileload', () => {
+        okCount++;
+        document.getElementById('layer-error-banner').classList.add('hidden');
+      });
+      currentTileLayer.on('tileerror', () => {
+        errCount++;
+        if (errCount >= 4 && okCount === 0) {
+          document.getElementById('layer-error-text').textContent = cfg.name + ' (' + cfg.provider + ') is unavailable right now.';
+          document.getElementById('layer-error-banner').classList.remove('hidden');
+        }
+      });
+      currentTileLayer.addTo(map);
+      renderLayerOptions();
+      renderSettingsModes();
+    }
+
+    function retryMapLayer() { setMapLayer(state.mode); }
+
+    function requestGps(centerAfter) {
+      if (!navigator.geolocation) {
+        document.getElementById('gps-title').textContent = 'GPS not supported';
+        document.getElementById('gps-subtitle').textContent = 'Your browser does not support geolocation.';
+        return;
+      }
+      document.getElementById('gps-title').textContent = 'Locating…';
+      document.getElementById('gps-subtitle').textContent = 'Waiting for GPS fix from device.';
+      if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const acc = pos.coords.accuracy || 0;
+          state.lastCoord = { lat, lng, acc, ts: Date.now() };
+          persist();
+          updateMyMarker(lat, lng, acc, centerAfter || !centeredOnce);
+          document.getElementById('gps-title').textContent = lat.toFixed(5) + ', ' + lng.toFixed(5);
+          document.getElementById('gps-subtitle').textContent = 'Accuracy ±' + Math.round(acc) + ' m • Live browser GPS';
+          document.getElementById('gps-action-btn').textContent = 'Center';
+        },
+        (err) => {
+          document.getElementById('gps-title').textContent = 'Location unavailable';
+          document.getElementById('gps-subtitle').textContent = err.message || 'Permission denied or GPS disabled.';
+          showToast(err.message || 'Location permission denied.');
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    function updateMyMarker(lat, lng, acc, fly) {
+      if (!map) return;
+      const pos = [lat, lng];
+      if (!myMarker) {
+        const icon = L.divIcon({
+          className: '',
+          html: '<div class="map-user-dot"><div class="map-user-pulse"></div><div class="map-user-core"></div></div>',
+          iconSize: [22, 22], iconAnchor: [11, 11]
+        });
+        myMarker = L.marker(pos, { icon }).addTo(map);
+        myMarker.bindPopup('My Location (±' + Math.round(acc) + ' m)');
+        myCircle = L.circle(pos, { radius: Math.max(acc, 10), color: '#1259CF', weight: 1.2, fillColor: '#1259CF', fillOpacity: 0.1 }).addTo(map);
+      } else {
+        myMarker.setLatLng(pos);
+        myMarker.setPopupContent('My Location (±' + Math.round(acc) + ' m)');
+        myCircle.setLatLng(pos).setRadius(Math.max(acc, 10));
+      }
+      if (fly) {
+        centeredOnce = true;
+        map.flyTo(pos, 15, { duration: 0.7 });
+      }
+    }
+
+    function centerOnUser() {
+      if (state.lastCoord && map) {
+        map.flyTo([state.lastCoord.lat, state.lastCoord.lng], 16, { duration: 0.6 });
+      } else {
+        requestGps(true);
+      }
+    }
+
+    // Device compass orientation
+    window.addEventListener('deviceorientation', (e) => {
+      if (typeof e.alpha === 'number') {
+        const icon = document.getElementById('compass-icon');
+        if (icon) icon.style.transform = 'rotate(' + (-e.alpha).toFixed(0) + 'deg)';
+      }
+    });
+
+    // Place Search via OpenStreetMap Nominatim (safe DOM creation, no innerHTML with API data)
+    const searchInput = document.getElementById('search-input');
+    const searchResultsEl = document.getElementById('search-results');
+    const searchClearBtn = document.getElementById('search-clear');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim();
+      searchClearBtn.classList.toggle('hidden', q.length === 0);
+      clearTimeout(searchTimer);
+      if (q.length < 2) {
+        searchResultsEl.classList.add('hidden');
+        return;
+      }
+      searchTimer = setTimeout(() => runPlaceSearch(q), 450);
+    });
+
+    async function runPlaceSearch(q) {
+      searchResultsEl.textContent = '';
+      try {
+        const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=' + encodeURIComponent(q);
+        const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+        if (!res.ok) throw new Error('Search unavailable');
+        const list = await res.json();
+        if (!list.length) {
+          const empty = document.createElement('div');
+          empty.className = 'search-item';
+          empty.textContent = 'No places found.';
+          searchResultsEl.appendChild(empty);
+        } else {
+          list.forEach((p) => {
+            const item = document.createElement('div');
+            item.className = 'search-item';
+            const title = document.createElement('strong');
+            title.textContent = (p.display_name || '').split(',')[0] || 'Place';
+            const sub = document.createElement('span');
+            sub.textContent = p.display_name || '';
+            item.appendChild(title);
+            item.appendChild(sub);
+            item.onclick = () => {
+              const lat = parseFloat(p.lat);
+              const lng = parseFloat(p.lon);
+              searchInput.value = title.textContent;
+              searchResultsEl.classList.add('hidden');
+              if (map) {
+                if (searchMarker) map.removeLayer(searchMarker);
+                searchMarker = L.marker([lat, lng]).addTo(map).bindPopup(title.textContent).openPopup();
+                map.flyTo([lat, lng], 15, { duration: 0.7 });
+              }
+            };
+            searchResultsEl.appendChild(item);
+          });
+        }
+        searchResultsEl.classList.remove('hidden');
+      } catch {
+        const err = document.createElement('div');
+        err.className = 'search-item';
+        err.textContent = 'Unable to search places right now.';
+        searchResultsEl.appendChild(err);
+        searchResultsEl.classList.remove('hidden');
+      }
+    }
+
+    function clearSearch() {
+      searchInput.value = '';
+      searchClearBtn.classList.add('hidden');
+      searchResultsEl.classList.add('hidden');
+      if (searchMarker && map) {
+        map.removeLayer(searchMarker);
+        searchMarker = null;
+      }
+    }
+
+    // Navigation
+    function switchTab(tab) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      closeProfileMenu();
+      if (tab === 'home' && map) setTimeout(() => map.invalidateSize(), 120);
+      if (tab === 'history') setTimeout(renderHistoryMap, 120);
+    }
+
+    function openSubScreen(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'profile'));
+      closeProfileMenu();
+      if (name === 'history') setTimeout(renderHistoryMap, 150);
+    }
+
+    function toggleProfileMenu(e) {
+      e.stopPropagation();
+      document.getElementById('profile-menu').classList.toggle('open');
+    }
+    function closeProfileMenu() {
+      document.getElementById('profile-menu').classList.remove('open');
+    }
+    document.addEventListener('click', closeProfileMenu);
+
+    // Modals
+    function openLayerModal() {
+      renderLayerOptions();
+      document.getElementById('layer-modal').classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openLoginModal() { document.getElementById('login-modal').classList.add('open'); }
+    function openEditProfile() {
+      document.getElementById('edit-name-input').value = state.profile.name || '';
+      const rawPhone = state.profile.phone || '';
+      document.getElementById('edit-phone-input').value = rawPhone.replace(/^\+\d+/, '').replace(/\D/g, '');
+      document.getElementById('edit-profile-modal').classList.add('open');
+    }
+
+    function renderLayerOptions() {
+      const container = document.getElementById('layer-options');
+      container.textContent = '';
+      MAP_MODES.forEach((m) => {
+        const div = document.createElement('div');
+        div.className = 'layer-option' + (state.mode === m.key ? ' active' : '');
+        const col = document.createElement('div');
+        col.className = 'col grow';
+        const t = document.createElement('strong');
+        t.textContent = m.name;
+        const p = document.createElement('span');
+        p.style.fontSize = '12px';
+        p.style.color = '#64748B';
+        p.textContent = 'Provider: ' + m.provider;
+        col.appendChild(t);
+        col.appendChild(p);
+        div.appendChild(col);
+        if (state.mode === m.key) {
+          const check = document.createElement('strong');
+          check.style.color = '#1259CF';
+          check.textContent = '✓';
+          div.appendChild(check);
+        }
+        div.onclick = () => { setMapLayer(m.key); closeModal('layer-modal'); };
+        container.appendChild(div);
+      });
+    }
+
+    function renderSettingsModes() {
+      const wrap = document.getElementById('settings-map-modes');
+      wrap.textContent = '';
+      MAP_MODES.forEach((m) => {
+        const b = document.createElement('button');
+        b.className = 'chip' + (state.mode === m.key ? ' active' : '');
+        b.textContent = m.short;
+        b.onclick = () => { setMapLayer(m.key); showToast(m.name + ' selected.'); };
+        wrap.appendChild(b);
+      });
+    }
+
+    // Cryptographically random 8-character share code
+    function generateShareCode() {
+      const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => alphabet[b % alphabet.length]).join('');
+    }
+    function formatCode(c) { return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c; }
+
+    function selectExpiry(mins) {
+      state.expiryMins = mins;
+      if (state.activeShare) state.activeShare.expiresAt = Date.now() + mins * 60000;
+      persist();
+      renderSharing();
+    }
+
+    function toggleSharing() {
+      if (state.activeShare && state.activeShare.expiresAt > Date.now()) {
+        state.activeShare = null;
+        persist();
+        renderSharing();
+        showToast('Sharing stopped and code revoked.');
+      } else {
+        const code = generateShareCode();
+        state.activeShare = { code, expiresAt: Date.now() + state.expiryMins * 60000 };
+        persist();
+        renderSharing();
+        showToast('Share code ' + formatCode(code) + ' created.');
+      }
+    }
+
+    function regenerateShareCode() {
+      const code = generateShareCode();
+      state.activeShare = { code, expiresAt: Date.now() + state.expiryMins * 60000 };
+      persist();
+      renderSharing();
+      showToast('New share code generated.');
+    }
+
+    function shareLinkUrl() {
+      if (!state.activeShare) return '';
+      return location.origin + location.pathname + '?code=' + encodeURIComponent(state.activeShare.code);
+    }
+    function copyShareCode() {
+      if (!state.activeShare) return;
+      navigator.clipboard?.writeText(state.activeShare.code);
+      showToast('Share code copied.');
+    }
+    function copyShareLink() {
+      if (!state.activeShare) return;
+      navigator.clipboard?.writeText(shareLinkUrl());
+      showToast('Share link copied.');
+    }
+    function shareWhatsApp() {
+      if (!state.activeShare) return;
+      const text = 'Track my live location on MAP using code ' + formatCode(state.activeShare.code) + ': ' + shareLinkUrl();
+      window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    }
+    function shareNative() {
+      if (!state.activeShare) return;
+      const text = 'Track my live location on MAP using code ' + formatCode(state.activeShare.code);
+      if (navigator.share) navigator.share({ title: 'MAP Live Location', text, url: shareLinkUrl() }).catch(() => {});
+      else copyShareLink();
+    }
+
+    function renderSharing() {
+      document.querySelectorAll('#expiry-chips .chip').forEach(c => {
+        c.classList.toggle('active', Number(c.dataset.mins) === state.expiryMins);
+      });
+      const active = state.activeShare && state.activeShare.expiresAt > Date.now();
+      const card = document.getElementById('sharing-status-card');
+      const codeCard = document.getElementById('share-code-card');
+      const btn = document.getElementById('toggle-share-btn');
+      const pill = document.getElementById('home-live-pill');
+
+      if (active) {
+        card.className = 'card card-live';
+        document.getElementById('sharing-state-title').textContent = 'Sharing Active';
+        document.getElementById('sharing-state-sub').textContent = 'Expires ' + new Date(state.activeShare.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        btn.className = 'btn btn-danger btn-block';
+        btn.textContent = 'Stop & Revoke Immediately';
+        document.getElementById('active-share-code').textContent = formatCode(state.activeShare.code);
+        codeCard.classList.remove('hidden');
+        pill.classList.remove('hidden');
+      } else {
+        card.className = 'card';
+        document.getElementById('sharing-state-title').textContent = 'Not Sharing';
+        document.getElementById('sharing-state-sub').textContent = 'Your location is private right now.';
+        btn.className = 'btn btn-primary btn-block';
+        btn.textContent = 'Start Sharing';
+        codeCard.classList.add('hidden');
+        pill.classList.add('hidden');
+      }
+      document.getElementById('accuracy-toggle').checked = state.shareAccuracy;
+    }
+
+    // Friends
+    function addFriend() {
+      if (friendCooldown > 0) return;
+      const raw = document.getElementById('friend-code-input').value.trim().toUpperCase().replace(/[-\s]/g, '');
+      if (!/^[A-Z2-9]{8}$/.test(raw)) {
+        startFriendCooldown(4);
+        showToast('Enter a valid 8-character share code (letters & digits 2–9).');
+        return;
+      }
+      if (state.activeShare && state.activeShare.code === raw) {
+        showToast('You cannot add your own share code.');
+        return;
+      }
+      if (state.friends.some(f => f.code === raw)) {
+        showToast('That code is already in your Friends list.');
+        return;
+      }
+      state.friends.unshift({
+        id: 'f_' + Date.now(),
+        name: 'Friend (' + raw.slice(0, 4) + ')',
+        code: raw,
+        addedAt: Date.now()
+      });
+      document.getElementById('friend-code-input').value = '';
+      persist();
+      renderFriends();
+      showToast('Code saved. Connect Firebase in Settings to stream live friend GPS.');
+    }
+
+    function startFriendCooldown(sec) {
+      friendCooldown = sec;
+      const btn = document.getElementById('add-friend-btn');
+      btn.disabled = true;
+      const iv = setInterval(() => {
+        friendCooldown--;
+        if (friendCooldown <= 0) {
+          clearInterval(iv);
+          btn.disabled = false;
+          btn.textContent = 'Validate & Add Friend';
+        } else {
+          btn.textContent = 'Wait ' + friendCooldown + 's…';
+        }
+      }, 1000);
+    }
+
+    function removeFriend(id) {
+      state.friends = state.friends.filter(f => f.id !== id);
+      persist();
+      renderFriends();
+      showToast('Friend removed.');
+    }
+
+    function renderFriends() {
+      const list = document.getElementById('friends-list');
+      list.textContent = '';
+      if (state.friends.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'card';
+        empty.style.textAlign = 'center';
+        empty.innerHTML = '<strong>No friends added yet</strong><p style="font-size:13px;color:#64748B;margin:6px 0 0;">Enter an active share code above to add a friend.</p>';
+        list.appendChild(empty);
+        return;
+      }
+      state.friends.forEach((f) => {
+        const card = document.createElement('div');
+        card.className = 'card row-between';
+        const info = document.createElement('div');
+        info.className = 'col grow';
+        const name = document.createElement('strong');
+        name.textContent = f.name;
+        const code = document.createElement('span');
+        code.className = 'mono';
+        code.style.fontSize = '12px';
+        code.style.color = '#64748B';
+        code.textContent = 'Code: ' + formatCode(f.code) + ' • Waiting for Firebase sync';
+        info.appendChild(name);
+        info.appendChild(code);
+        const rm = document.createElement('button');
+        rm.className = 'btn btn-danger-soft';
+        rm.style.minHeight = '38px';
+        rm.textContent = 'Remove';
+        rm.onclick = () => removeFriend(f.id);
+        card.appendChild(info);
+        card.appendChild(rm);
+        list.appendChild(card);
+      });
+    }
+
+    // Profile
+    function saveProfileEdits() {
+      const name = document.getElementById('edit-name-input').value.trim();
+      const cc = document.getElementById('edit-country-code').value;
+      const digits = document.getElementById('edit-phone-input').value.replace(/\D/g, '');
+      if (!name) { showToast('Name cannot be empty.'); return; }
+      state.profile.name = name.slice(0, 60);
+      state.profile.phone = digits ? cc + digits : '';
+      persist();
+      renderProfile();
+      closeModal('edit-profile-modal');
+      showToast('Profile saved.');
+    }
+
+    function renderProfile() {
+      const name = state.profile.name || 'Guest Explorer';
+      document.getElementById('profile-name').textContent = name;
+      document.getElementById('profile-avatar').textContent = name.charAt(0).toUpperCase();
+      document.getElementById('profile-phone').textContent = state.profile.phone || 'Not added';
+      document.getElementById('profile-history-label').textContent = state.historyEnabled ? 'Enabled (Opt-in)' : 'Off (Opt-in)';
+      document.getElementById('history-toggle').checked = state.historyEnabled;
+      document.getElementById('save-history-btn').disabled = !state.historyEnabled;
+    }
+
+    function logoutUser() {
+      closeProfileMenu();
+      if (window.firebaseSignOut) window.firebaseSignOut();
+      showToast('Logged out.');
+    }
+
+    // History
+    function toggleHistoryEnabled(val) {
+      state.historyEnabled = val;
+      persist();
+      renderProfile();
+      showToast(val ? 'Location history saving enabled.' : 'Location history saving paused.');
+    }
+
+    function saveCurrentLocation() {
+      if (!state.historyEnabled) { showToast('Enable history saving first.'); return; }
+      if (!state.lastCoord) { showToast('Enable GPS on Home first.'); return; }
+      const label = prompt('Enter a label for this location:', 'Saved Location');
+      if (label === null) return;
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        label: (label.trim() || 'Saved Location').slice(0, 80),
+        lat: state.lastCoord.lat,
+        lng: state.lastCoord.lng,
+        acc: state.lastCoord.acc,
+        ts: Date.now()
+      });
+      persist();
+      renderHistory();
+      renderHistoryMap();
+      showToast('Location saved to history.');
+    }
+
+    function deleteHistory(id) {
+      state.history = state.history.filter(h => h.id !== id);
+      persist();
+      renderHistory();
+      renderHistoryMap();
+    }
+
+    function clearAllHistory() {
+      if (!state.history.length) return;
+      if (!confirm('Delete all saved location history records?')) return;
+      state.history = [];
+      persist();
+      renderHistory();
+      renderHistoryMap();
+      showToast('History cleared.');
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      const wrap = document.getElementById('history-map-wrap');
+      list.textContent = '';
+      wrap.classList.toggle('hidden', state.history.length === 0);
+      if (!state.history.length) {
+        const empty = document.createElement('div');
+        empty.className = 'card';
+        empty.style.textAlign = 'center';
+        empty.innerHTML = '<strong>No saved locations</strong><p style="font-size:13px;color:#64748B;margin:6px 0 0;">Enable history saving above to store places you choose.</p>';
+        list.appendChild(empty);
+        return;
+      }
+      state.history.forEach((h) => {
+        const card = document.createElement('div');
+        card.className = 'card row-between';
+        const col = document.createElement('div');
+        col.className = 'col grow';
+        const t = document.createElement('strong');
+        t.textContent = h.label;
+        const c = document.createElement('span');
+        c.className = 'mono';
+        c.style.fontSize = '12px';
+        c.style.color = '#1259CF';
+        c.textContent = h.lat.toFixed(5) + ', ' + h.lng.toFixed(5);
+        const d = document.createElement('span');
+        d.style.fontSize = '12px';
+        d.style.color = '#64748B';
+        d.textContent = new Date(h.ts).toLocaleString();
+        col.appendChild(t); col.appendChild(c); col.appendChild(d);
+        const del = document.createElement('button');
+        del.className = 'btn btn-danger-soft';
+        del.style.minHeight = '38px';
+        del.textContent = 'Delete';
+        del.onclick = () => deleteHistory(h.id);
+        card.appendChild(col); card.appendChild(del);
+        list.appendChild(card);
+      });
+    }
+
+    function renderHistoryMap() {
+      if (!state.history.length || typeof L === 'undefined') return;
+      if (!historyMap) {
+        historyMap = L.map('history-map', { zoomControl: false });
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(historyMap);
+        historyLayer = L.layerGroup().addTo(historyMap);
+      }
+      historyLayer.clearLayers();
+      const pts = [];
+      state.history.forEach((h) => {
+        const pt = [h.lat, h.lng];
+        pts.push(pt);
+        L.circleMarker(pt, { radius: 6, color: '#FFFFFF', weight: 2, fillColor: '#1259CF', fillOpacity: 1 }).bindPopup(h.label).addTo(historyLayer);
+      });
+      if (pts.length >= 2) L.polyline(pts, { color: '#1259CF', weight: 2.5, dashArray: '6,6' }).addTo(historyLayer);
+      if (pts.length) historyMap.fitBounds(L.latLngBounds(pts), { padding: [26, 26], maxZoom: 15 });
+      historyMap.invalidateSize();
+    }
+
+    // Settings
+    function toggleShareAccuracy(val) {
+      state.shareAccuracy = val;
+      persist();
+    }
+    function saveFirebaseConfig() {
+      const raw = document.getElementById('firebase-config-input').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId || !parsed.appId) {
+          throw new Error('apiKey, projectId, and appId are required.');
+        }
+        localStorage.setItem('map_firebase_config', JSON.stringify(parsed));
+        if (window.initFirebaseIfConfigured) window.initFirebaseIfConfigured();
+        showToast('Firebase config saved.');
+      } catch (e) {
+        showToast('Invalid JSON: ' + e.message);
+      }
+    }
+    function clearFirebaseConfig() {
+      localStorage.removeItem('map_firebase_config');
+      document.getElementById('firebase-config-input').value = '';
+      if (window.initFirebaseIfConfigured) window.initFirebaseIfConfigured();
+      showToast('Firebase config cleared.');
+    }
+
+    // OTP helpers
+    function resetOtpStep() {
+      document.getElementById('otp-step-phone').classList.remove('hidden');
+      document.getElementById('otp-step-code').classList.add('hidden');
+    }
+    function startOtpCooldown(sec) {
+      const btn = document.getElementById('resend-otp-btn');
+      let left = sec;
+      btn.disabled = true;
+      clearInterval(otpCooldownTimer);
+      otpCooldownTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(otpCooldownTimer);
+          btn.disabled = false;
+          btn.textContent = 'Resend OTP';
+        } else {
+          btn.textContent = 'Resend (' + left + 's)';
+        }
+      }, 1000);
+    }
+
+    // Pre-fill code from URL query (?code=...)
+    const urlCode = new URLSearchParams(location.search).get('code');
+    if (urlCode) {
+      document.getElementById('friend-code-input').value = urlCode.toUpperCase();
+      setTimeout(() => switchTab('friends'), 100);
+    }
+
+    // Boot
+    document.getElementById('firebase-config-input').value = localStorage.getItem('map_firebase_config') || '';
+    initMap();
+    renderSharing();
+    renderFriends();
+    renderProfile();
+    renderHistory();
+    renderSettingsModes();
+  </script>
+</body>
+</html>

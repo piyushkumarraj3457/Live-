@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, optional contact phone, privacy, and map preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the profile owner." },
+        "displayName": { "type": "string", "description": "User display name (1-60 chars)." },
+        "email": { "type": "string", "description": "Optional Google account email." },
+        "phoneNumber": { "type": "string", "description": "Optional contact phone number with country code." },
+        "photoUrl": { "type": "string", "description": "Optional profile photo URL." },
+        "shareAccuracy": { "type": "boolean", "description": "Whether GPS accuracy radius is shared with authorized friends." },
+        "historyEnabled": { "type": "boolean", "description": "User-controlled opt-in for saving location history." },
+        "defaultMapMode": { "type": "string", "enum": ["DEFAULT", "SATELLITE", "TERRAIN", "DARK", "CYCLING"], "description": "Preferred default map layer." },
+        "defaultExpiryMinutes": { "type": "integer", "description": "Default sharing expiry duration in minutes (15, 60, 240, 1440)." },
+        "notificationsEnabled": { "type": "boolean", "description": "In-app alert preference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on every write." }
+      },
+      "required": ["userId", "displayName", "shareAccuracy", "historyEnabled", "defaultMapMode", "defaultExpiryMinutes", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "A friend added by entering their active share code.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID who saved this friend." },
+        "friendUid": { "type": "string", "description": "UID of the friend." },
+        "friendName": { "type": "string", "description": "Display name snapshot of the friend." },
+        "friendPhotoUrl": { "type": "string", "description": "Optional friend avatar URL." },
+        "shareCode": { "type": "string", "description": "Active 8-character share code authorized by the friend." },
+        "addedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when friend was added." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when friend entry was updated." }
+      },
+      "required": ["userId", "friendUid", "friendName", "shareCode", "addedAt", "updatedAt"]
+    },
+    "LocationHistoryRecord": {
+      "title": "LocationHistoryRecord",
+      "description": "A user-saved location history point (never collected without opt-in).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "latitude": { "type": "number", "description": "Latitude in decimal degrees (-90 to 90)." },
+        "longitude": { "type": "number", "description": "Longitude in decimal degrees (-180 to 180)." },
+        "accuracyMeters": { "type": "number", "description": "Horizontal accuracy in meters." },
+        "placeLabel": { "type": "string", "description": "Short label for the saved location." },
+        "note": { "type": "string", "description": "Optional user note." },
+        "savedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when record was saved." }
+      },
+      "required": ["userId", "latitude", "longitude", "accuracyMeters", "placeLabel", "savedAt"]
+    },
+    "ShareCodeSession": {
+      "title": "ShareCodeSession",
+      "description": "Temporary share code and live location broadcast controlled strictly by the owner.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Owner UID who controls sharing." },
+        "ownerName": { "type": "string", "description": "Owner display name shown to authorized viewers." },
+        "ownerPhotoUrl": { "type": "string", "description": "Optional owner avatar URL." },
+        "code": { "type": "string", "description": "Unique 8-character uppercase share code matching document ID." },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"], "description": "Current sharing state." },
+        "expiresAtEpochMs": { "type": "integer", "description": "Unix epoch millisecond expiry enforced by rules." },
+        "latitude": { "type": "number", "description": "Latest live latitude (-90 to 90)." },
+        "longitude": { "type": "number", "description": "Latest live longitude (-180 to 180)." },
+        "accuracyMeters": { "type": "number", "description": "Latest horizontal accuracy in meters." },
+        "locationLabel": { "type": "string", "description": "Optional human-readable place label." },
+        "shareAccuracy": { "type": "boolean", "description": "Whether accuracy should be shared." },
+        "lastLocationAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest GPS update." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when code was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest mutation." }
+      },
+      "required": ["ownerUid", "ownerName", "code", "status", "expiresAtEpochMs", "shareAccuracy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, contact phone, and preferences (owner-only access)."
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "User's private friends list linked by active share codes."
+    },
+    "/users/{userId}/locationHistory/{recordId}": {
+      "schema": { "$ref": "#/entities/LocationHistoryRecord" },
+      "description": "User-controlled saved location history points."
+    },
+    "/shareCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/ShareCodeSession" },
+      "description": "Temporary share codes and live location coordinates gated by ACTIVE status and expiry."
+    }
+  }
+}

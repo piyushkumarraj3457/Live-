@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">MAP</string>
+    <string name="app_tagline">Explore. Track. Connect.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_sharing">Sharing</string>
+    <string name="nav_friends">Friends</string>
+    <string name="nav_profile">Profile</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_logout">Logout</string>
+    <string name="cd_map_logo">MAP location pin logo with GPS signal rings</string>
+    <string name="cd_search_place">Search places and locations</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_map_layers">Choose map layer</string>
+    <string name="cd_zoom_in">Zoom in</string>
+    <string name="cd_zoom_out">Zoom out</string>
+    <string name="cd_my_location">Center on my location</string>
+    <string name="cd_compass">Compass north indicator</string>
+    <string name="cd_profile_menu">More profile options</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_copy_code">Copy share code</string>
+    <string name="cd_copy_link">Copy share link</string>
+    <string name="cd_share_whatsapp">Share via WhatsApp</string>
+    <string name="cd_share_system">Share link</string>
+    <string name="cd_pick_photo">Change profile photo</string>
+    <string name="cd_remove_friend">Remove friend</string>
+    <string name="cd_delete_history">Delete location record</string>
+    <string name="cd_view_friend_map">View friend on map</string>
+    <string name="error_no_location_permission">Location permission is needed to show your live GPS position on the map.</string>
+    <string name="error_map_provider_unavailable">This map provider is temporarily unavailable. Check your connection or switch layers.</string>
+</resources>

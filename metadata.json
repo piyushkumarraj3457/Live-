@@ -1,0 +1,6 @@
+{
+  "name": "MAP",
+  "description": "Live location tracker with interactive maps, secure share codes, friends, and privacy-first location history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
